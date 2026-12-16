@@ -23,7 +23,7 @@ VERSION=$(cat VERSION) docker-compose up  # Start PostgreSQL + migration + bot
 docker-compose down
 ```
 
-Tests cover only pure functions: `cmd/migration/` (migration file name parsing and ordering) and `inputs/` (note validation, status formatting). Nothing tests the SQL; check query changes against a throwaway Postgres container, never the live compose database. Run the tests with `go test ./...`.
+Tests cover only pure functions: `cmd/migration/` (migration file name parsing and ordering) and `inputs/` (note validation, status formatting, the archived-habit keyboard). Nothing tests the SQL; check query changes against a throwaway Postgres container, never the live compose database. Run the tests with `go test ./...`.
 
 ## Architecture
 
@@ -34,7 +34,7 @@ Tests cover only pure functions: `cmd/migration/` (migration file name parsing a
 | Package | Purpose |
 |---|---|
 | `config/` | Loads and validates 6 required env vars; provides `PgxDSN()` |
-| `db/` | `db.Store` wraps `*pgxpool.Pool` and holds all data-access methods: user upsert, category/habit CRUD (soft-delete via `actual`, scoped to owning user), habit tracking + count queries, log notes, day/weekly/monthly status queries |
+| `db/` | `db.Store` wraps `*pgxpool.Pool` and holds all data-access methods: user upsert, category/habit CRUD (soft-delete via `actual`, scoped to owning user), archive/restore, habit tracking + count queries, log notes, day/weekly/monthly status queries |
 | `inputs/` | Telegram message/callback handling, keyboard builders, in-memory session state for multi-step flows, and the report scheduler |
 | `cmd/migration/` | Standalone binary that applies every `migrations/v<N>__<name>.sql` not yet recorded in `schema_migrations` |
 
@@ -43,6 +43,8 @@ Tests cover only pure functions: `cmd/migration/` (migration file name parsing a
 **Multi-step conversations:** `inputs/session.go` holds a mutex-guarded `map[chatID]session` used by the add/rename category and habit flows and by adding a note — a button tap sets a pending flow, and the next plain-text message from that chat completes it. Delete flows and tracking do **not** use sessions; they're pure button-driven actions.
 
 **Notes:** a note belongs to one tracking event (`habit_logs.note`). Every tracking reply (`/trackhabit`, `/trackpast`, reminder buttons) carries a `note:add:<logID>` button; tapping it sets `flowAddNote`, and the next message becomes the note (trimmed, 1–500 characters, replacing any earlier note on that log). `SetLogNote` checks the log belongs to the user and reports `ErrNotFound` once the log has been untracked. `/todaystatus` and `/paststatus` (both via `DayStatus`) list a habit's notes for the day under it; weekly/monthly reports leave notes out.
+
+**Archiving:** a category or habit is archived when its `archived_at` is set. Unlike delete (`actual = false`, permanent in the UI), it can be undone. Every query for active rows checks `archived_at IS NULL` on the habit **and** its category, next to the `actual` checks, so an archived habit disappears from tracking, both status commands, reports and reminders. Its logs and its `habit_reminders` row stay and come back on restore. Any new query for active habits or categories needs both checks. Archiving a category leaves its habits' own `archived_at` alone, so restoring it brings back exactly the habits that were active before, and a habit archived on its own stays archived. Archived items don't count toward the 5/10 limits, so restoring is refused when it would go over them. The flows are button-only (no session) in `inputs/archive.go`, from the second row of the `/managecategory` and `/managehabit` keyboards: `category:archive` → `category:archive:<id>`, `category:unarchive` → `category:unarchive:<id>`, `habit:archive` → `habit:archivecat:<id>` → `habit:archive:<id>`, and `habit:unarchive` → `habit:unarchive:<id>`. Restore lists only archived habits in active categories, labelled "Category · Habit"; a habit in an archived category comes back with its category. To delete or rename an archived item, restore it first.
 
 **Keyboard UI pattern:** `inputs/keyboards.go` builds `tgbotapi.InlineKeyboardMarkup` structs; callback data encodes the action and payload following an `"<entity>:<action>[:<id>]"` convention (e.g. `category:edit:123`, `track:habit:45`). `handler.go` routes `CallbackQuery` updates by matching these prefixes.
 
@@ -62,7 +64,7 @@ Four tables in `migrations/v1__init.sql`:
 
 `migrations/v2__reminders.sql` added a per-user `reminders` table; `migrations/v3__habit_reminders.sql` drops it and adds `habit_reminders` — at most one row per habit: `habit_id` (primary key, cascades on delete), `hour` (0–23), and `last_sent_on` (the day the reminder was last handled). A habit with no row has no reminder.
 
-`migrations/v4__habit_log_notes.sql` adds the nullable `habit_logs.note` column.
+`migrations/v4__habit_log_notes.sql` adds the nullable `habit_logs.note` column. `migrations/v5__archive.sql` adds nullable `archived_at` timestamps to `categories` and `habits`.
 
 The migration binary (`cmd/migration/`) connects directly with `pgx.Connect()` (not the pool). It keeps a `schema_migrations (version, name, applied_at)` table and applies each `migrations/v<N>__<name>.sql` whose version is not recorded, in numeric order, each in its own transaction together with its `schema_migrations` row. A database that already has the `users` table but an empty `schema_migrations` is baselined at v1 without running it. Schema changes go in a new `v<N>__<name>.sql` file; never edit an applied one.
 
@@ -81,7 +83,7 @@ Missing any variable causes a fatal error at startup. The `config.Config` struct
 
 ## Implementation Status
 
-All core features are wired up end to end: user upsert, category/habit CRUD (conversational add/rename, picker-based delete), `/trackhabit` (unlimited tracks per day, shown as counts), optional notes on each tracked entry, `/trackpast`, `/untrack`, `/todaystatus`, `/paststatus`, `/reminder` (a daily reminder hour per habit), and automatic weekly/monthly text reports. Not implemented: per-user timezones (schedule and day boundaries use the server's local time) and splitting a single report across multiple Telegram messages beyond the generic length-based split in `send()`.
+All core features are wired up end to end: user upsert, category/habit CRUD (conversational add/rename, picker-based delete), archive/restore of categories and habits, `/trackhabit` (unlimited tracks per day, shown as counts), optional notes on each tracked entry, `/trackpast`, `/untrack`, `/todaystatus`, `/paststatus`, `/reminder` (a daily reminder hour per habit), and automatic weekly/monthly text reports. Not implemented: per-user timezones (schedule and day boundaries use the server's local time) and splitting a single report across multiple Telegram messages beyond the generic length-based split in `send()`.
 
 ## Docker
 

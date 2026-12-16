@@ -62,8 +62,8 @@ func main() {
 
 func setCommands(b *tgbotapi.BotAPI) {
 	commands := []tgbotapi.BotCommand{
-		{Command: "managecategory", Description: "Add, edit, delete category"},
-		{Command: "managehabit", Description: "Add, edit, delete habit"},
+		{Command: "managecategory", Description: "Add, edit, delete, archive category"},
+		{Command: "managehabit", Description: "Add, edit, delete, archive habit"},
 		{Command: "trackhabit", Description: "Track a habit"},
 		{Command: "trackpast", Description: "Track a habit for a past day"},
 		{Command: "untrack", Description: "Remove a tracked habit"},

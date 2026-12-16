@@ -23,6 +23,12 @@ type Habit struct {
 	Name       string
 }
 
+// ArchivedHabit is an archived habit with the name of its (active) category.
+type ArchivedHabit struct {
+	Habit        Habit
+	CategoryName string
+}
+
 type StatusRow struct {
 	CategoryName string
 	HabitName    string

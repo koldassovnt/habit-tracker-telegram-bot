@@ -21,6 +21,10 @@ func manageCategoryKeyboard() tgbotapi.InlineKeyboardMarkup {
 			tgbotapi.NewInlineKeyboardButtonData("✏️ Edit", "category:edit"),
 			tgbotapi.NewInlineKeyboardButtonData("🗑 Delete", "category:delete"),
 		),
+		tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData("📦 Archive", "category:archive"),
+			tgbotapi.NewInlineKeyboardButtonData("♻️ Restore", "category:unarchive"),
+		),
 	)
 }
 
@@ -31,7 +35,26 @@ func manageHabitKeyboard() tgbotapi.InlineKeyboardMarkup {
 			tgbotapi.NewInlineKeyboardButtonData("✏️ Edit", "habit:edit"),
 			tgbotapi.NewInlineKeyboardButtonData("🗑 Delete", "habit:delete"),
 		),
+		tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData("📦 Archive", "habit:archive"),
+			tgbotapi.NewInlineKeyboardButtonData("♻️ Restore", "habit:unarchive"),
+		),
 	)
+}
+
+// archivedHabitKeyboard lists archived habits as "Category · Habit" buttons
+// whose callback data is "habit:unarchive:<habitID>".
+func archivedHabitKeyboard(habits []db.ArchivedHabit) tgbotapi.InlineKeyboardMarkup {
+	var rows [][]tgbotapi.InlineKeyboardButton
+
+	for _, a := range habits {
+		row := tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData(a.CategoryName+" · "+a.Habit.Name, "habit:unarchive:"+strconv.FormatInt(a.Habit.ID, 10)),
+		)
+		rows = append(rows, row)
+	}
+
+	return tgbotapi.NewInlineKeyboardMarkup(rows...)
 }
 
 func trackHabitCategoryKeyboard(categories []db.Category) tgbotapi.InlineKeyboardMarkup {

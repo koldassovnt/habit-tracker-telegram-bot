@@ -53,7 +53,7 @@ func (s *Store) ListHabitReminders(ctx context.Context, userID int64) ([]HabitRe
 		FROM habit_reminders r
 		JOIN habits h ON h.id = r.habit_id
 		JOIN categories c ON c.id = h.category_id
-		WHERE c.user_id = $1 AND h.actual = true AND c.actual = true
+		WHERE c.user_id = $1 AND h.actual = true AND c.actual = true AND h.archived_at IS NULL AND c.archived_at IS NULL
 		ORDER BY r.hour, h.name
 	`, userID)
 	if err != nil {
@@ -87,7 +87,7 @@ func (s *Store) DueHabitReminders(ctx context.Context, now time.Time) ([]DueRemi
 		JOIN users u ON u.id = c.user_id
 		WHERE r.hour = $1
 		  AND (r.last_sent_on IS NULL OR r.last_sent_on < $2::date)
-		  AND h.actual = true AND c.actual = true AND u.actual = true
+		  AND h.actual = true AND c.actual = true AND h.archived_at IS NULL AND c.archived_at IS NULL AND u.actual = true
 		ORDER BY c.user_id, c.name, h.name
 	`, now.Hour(), now.Format(time.DateOnly))
 	if err != nil {

@@ -5,7 +5,7 @@ import "context"
 func (s *Store) ListCategories(ctx context.Context, userID int64) ([]Category, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, name, user_id FROM categories
-		WHERE user_id = $1 AND actual = true
+		WHERE user_id = $1 AND actual = true AND archived_at IS NULL
 		ORDER BY name
 	`, userID)
 	if err != nil {
@@ -27,7 +27,7 @@ func (s *Store) ListCategories(ctx context.Context, userID int64) ([]Category, e
 func (s *Store) CountCategories(ctx context.Context, userID int64) (int, error) {
 	var count int
 	err := s.pool.QueryRow(ctx, `
-		SELECT COUNT(*) FROM categories WHERE user_id = $1 AND actual = true
+		SELECT COUNT(*) FROM categories WHERE user_id = $1 AND actual = true AND archived_at IS NULL
 	`, userID).Scan(&count)
 	return count, err
 }
@@ -36,7 +36,7 @@ func (s *Store) GetCategory(ctx context.Context, userID, categoryID int64) (Cate
 	var c Category
 	err := s.pool.QueryRow(ctx, `
 		SELECT id, name, user_id FROM categories
-		WHERE id = $1 AND user_id = $2 AND actual = true
+		WHERE id = $1 AND user_id = $2 AND actual = true AND archived_at IS NULL
 	`, categoryID, userID).Scan(&c.ID, &c.Name, &c.UserID)
 	if err != nil {
 		if isNoRows(err) {
@@ -58,7 +58,7 @@ func (s *Store) CreateCategory(ctx context.Context, userID int64, name string) (
 func (s *Store) RenameCategory(ctx context.Context, userID, categoryID int64, name string) error {
 	ct, err := s.pool.Exec(ctx, `
 		UPDATE categories SET name = $1, modified_at = now()
-		WHERE id = $2 AND user_id = $3 AND actual = true
+		WHERE id = $2 AND user_id = $3 AND actual = true AND archived_at IS NULL
 	`, name, categoryID, userID)
 	if err != nil {
 		return err
@@ -78,7 +78,7 @@ func (s *Store) DeleteCategory(ctx context.Context, userID, categoryID int64) er
 
 	ct, err := tx.Exec(ctx, `
 		UPDATE categories SET actual = false, modified_at = now()
-		WHERE id = $1 AND user_id = $2 AND actual = true
+		WHERE id = $1 AND user_id = $2 AND actual = true AND archived_at IS NULL
 	`, categoryID, userID)
 	if err != nil {
 		return err

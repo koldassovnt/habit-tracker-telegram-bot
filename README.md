@@ -12,12 +12,13 @@
 * Automatic text report sent every Monday and on the 1st of each month, with a per-day breakdown per habit for the week/month that just ended
 * Optional note on each tracked entry, shown in the day's status
 * Tracked habits status check per day
+* Archive a habit or a whole category to hide it without losing its history, and restore it later
 
 ## Bot interaction
 
 ### Menu Commands
-* /managecategory - add, edit, delete category
-* /managehabit - add, edit, delete habit
+* /managecategory - add, edit, delete, archive, restore category
+* /managehabit - add, edit, delete, archive, restore habit
 * /trackhabit - track a habit
 * /todaystatus - get a status of tracked habits for today as a text
 * /help - show available commands
@@ -26,6 +27,8 @@
 * Add category/habit — bot asks for a name, next message you send creates it
 * Edit category/habit — pick which one from a list, then send the new name
 * Delete category/habit — pick which one from a list, deleted immediately (no confirmation step). Deleting a category also removes its habits.
+* Archive category/habit — pick which one from a list; it disappears from tracking, status, reports and reminders, but its history and reminder are kept. Archiving a category hides all its habits.
+* Restore category/habit — pick from the archived ones to bring it back as it was. Archived items don't count toward the limits, so restoring is refused if you're already at the maximum.
 * Track habit — pick a category, then pick a habit, tracked instantly (can be tapped multiple times per day)
 * Add note — under each "Tracked" reply; tap it and send the note as your next message (up to 500 characters)
 

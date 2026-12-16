@@ -37,7 +37,7 @@ func (s *Store) SetLogNote(ctx context.Context, userID, logID int64, note string
 		FROM habits h
 		JOIN categories c ON c.id = h.category_id
 		WHERE hl.id = $2 AND h.id = hl.habit_id AND c.user_id = $3
-		  AND h.actual = true AND c.actual = true
+		  AND h.actual = true AND c.actual = true AND h.archived_at IS NULL AND c.archived_at IS NULL
 		RETURNING h.name
 	`, note, logID, userID).Scan(&habitName)
 	if isNoRows(err) {
@@ -91,7 +91,7 @@ func (s *Store) DayStatus(ctx context.Context, userID int64, day time.Time) ([]S
 		FROM habits h
 		JOIN categories c ON c.id = h.category_id
 		LEFT JOIN habit_logs hl ON hl.habit_id = h.id AND hl.tracked_at = $2::date
-		WHERE c.user_id = $1 AND h.actual = true AND c.actual = true
+		WHERE c.user_id = $1 AND h.actual = true AND c.actual = true AND h.archived_at IS NULL AND c.archived_at IS NULL
 		GROUP BY c.id, h.id, c.name, h.name
 		ORDER BY c.name, h.name
 	`, userID, day.Format(time.DateOnly))
@@ -118,7 +118,7 @@ func (s *Store) PeriodStatus(ctx context.Context, userID int64, from, to time.Ti
 		JOIN categories c ON c.id = h.category_id
 		CROSS JOIN generate_series($2::date, $3::date, interval '1 day') AS gs(day)
 		LEFT JOIN habit_logs hl ON hl.habit_id = h.id AND hl.tracked_at = gs.day::date
-		WHERE c.user_id = $1 AND h.actual = true AND c.actual = true
+		WHERE c.user_id = $1 AND h.actual = true AND c.actual = true AND h.archived_at IS NULL AND c.archived_at IS NULL
 		GROUP BY c.id, h.id, c.name, h.name, gs.day
 		ORDER BY c.name, h.name, gs.day
 	`, userID, from, to)

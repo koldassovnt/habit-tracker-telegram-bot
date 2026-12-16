@@ -174,6 +174,20 @@ func handleCallback(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, 
 		if err == nil {
 			handleCategoryDeletePick(ctx, bot, store, chatID, userID, id)
 		}
+	case data == "category:archive":
+		handleCategoryArchiveList(ctx, bot, store, chatID, userID)
+	case strings.HasPrefix(data, "category:archive:"):
+		id, err := parseID(data, "category:archive:")
+		if err == nil {
+			handleCategoryArchivePick(ctx, bot, store, chatID, userID, id)
+		}
+	case data == "category:unarchive":
+		handleCategoryRestoreList(ctx, bot, store, chatID, userID)
+	case strings.HasPrefix(data, "category:unarchive:"):
+		id, err := parseID(data, "category:unarchive:")
+		if err == nil {
+			handleCategoryRestorePick(ctx, bot, store, chatID, userID, id)
+		}
 
 	case data == "habit:add":
 		handleHabitAddCategoryList(ctx, bot, store, chatID, userID)
@@ -205,6 +219,25 @@ func handleCallback(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, 
 		id, err := parseID(data, "habit:delete:")
 		if err == nil {
 			handleHabitDeletePick(ctx, bot, store, chatID, userID, id)
+		}
+	case data == "habit:archive":
+		handleHabitArchiveCategoryList(ctx, bot, store, chatID, userID)
+	case strings.HasPrefix(data, "habit:archivecat:"):
+		id, err := parseID(data, "habit:archivecat:")
+		if err == nil {
+			handleHabitArchiveListForCategory(ctx, bot, store, chatID, userID, id)
+		}
+	case strings.HasPrefix(data, "habit:archive:"):
+		id, err := parseID(data, "habit:archive:")
+		if err == nil {
+			handleHabitArchivePick(ctx, bot, store, chatID, userID, id)
+		}
+	case data == "habit:unarchive":
+		handleHabitRestoreList(ctx, bot, store, chatID, userID)
+	case strings.HasPrefix(data, "habit:unarchive:"):
+		id, err := parseID(data, "habit:unarchive:")
+		if err == nil {
+			handleHabitRestorePick(ctx, bot, store, chatID, userID, id)
 		}
 
 	case strings.HasPrefix(data, "track:category:"):
@@ -340,8 +373,8 @@ func parseIDAndDate(data, prefix string) (int64, time.Time, error) {
 func helpMessage(chatID int64) tgbotapi.MessageConfig {
 	text := `🛠 *Available Commands*
 
-/managecategory — Add, edit, delete category
-/managehabit — Add, edit, delete habit
+/managecategory — Add, edit, delete, archive category
+/managehabit — Add, edit, delete, archive habit
 /trackhabit — Track a habit
 /trackpast — Track a habit for a past day
 /untrack — Remove a tracked habit
