@@ -97,7 +97,7 @@ func handleCommand(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, u
 		send(bot, msg)
 
 	case "todaystatus":
-		rows, err := store.TodayStatus(ctx, userID)
+		rows, err := store.DayStatus(ctx, userID, time.Now())
 		if err != nil {
 			sendErr(bot, chatID)
 			return
@@ -137,7 +137,7 @@ func sendCategoryPicker(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Sto
 }
 
 func handlePastStatus(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, chatID, userID int64, day time.Time) {
-	rows, err := store.PeriodStatus(ctx, userID, day, day)
+	rows, err := store.DayStatus(ctx, userID, day)
 	if err != nil {
 		sendErr(bot, chatID)
 		return
@@ -147,7 +147,7 @@ func handlePastStatus(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store
 		return
 	}
 	title := fmt.Sprintf("Status for %s:", dayLabel(day, time.Now()))
-	send(bot, tgbotapi.NewMessage(chatID, formatStatus(title, periodRowsToStatus(rows))))
+	send(bot, tgbotapi.NewMessage(chatID, formatStatus(title, rows)))
 }
 
 func handleCallback(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, cb *tgbotapi.CallbackQuery) {
@@ -218,6 +218,12 @@ func handleCallback(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, 
 			handleTrackHabitPick(ctx, bot, store, chatID, userID, id)
 		}
 
+	case strings.HasPrefix(data, "note:add:"):
+		id, err := parseID(data, "note:add:")
+		if err == nil {
+			handleNoteAddPick(bot, chatID, id)
+		}
+
 	case strings.HasPrefix(data, "trackpast:cat:"):
 		id, err := parseID(data, "trackpast:cat:")
 		if err == nil {
@@ -282,9 +288,14 @@ func handleCallback(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, 
 func handleSessionInput(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, msg *tgbotapi.Message, sess session) {
 	chatID := msg.Chat.ID
 	userID := msg.From.ID
-	name := strings.TrimSpace(msg.Text)
 	clearSession(chatID)
 
+	if sess.flow == flowAddNote {
+		finishAddNote(ctx, bot, store, chatID, userID, sess.logID, msg.Text)
+		return
+	}
+
+	name := strings.TrimSpace(msg.Text)
 	if name == "" {
 		send(bot, tgbotapi.NewMessage(chatID, "Name can't be empty — please start over."))
 		return

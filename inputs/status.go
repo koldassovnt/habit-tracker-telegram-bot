@@ -7,20 +7,6 @@ import (
 	"github.com/koldassovnt/habit-tracker-telegram-bot/db"
 )
 
-// periodRowsToStatus flattens single-day PeriodStatus output onto the StatusRow
-// shape formatStatus renders. Only meaningful when the period is one day.
-func periodRowsToStatus(rows []db.PeriodLogRow) []db.StatusRow {
-	statuses := make([]db.StatusRow, 0, len(rows))
-	for _, r := range rows {
-		statuses = append(statuses, db.StatusRow{
-			CategoryName: r.CategoryName,
-			HabitName:    r.HabitName,
-			Count:        r.Count,
-		})
-	}
-	return statuses
-}
-
 func formatStatus(title string, rows []db.StatusRow) string {
 	var b strings.Builder
 	b.WriteString(title + "\n")
@@ -35,6 +21,10 @@ func formatStatus(title string, rows []db.StatusRow) string {
 			fmt.Fprintf(&b, "❌ %s\n", r.HabitName)
 		} else {
 			fmt.Fprintf(&b, "✅ %s ×%d\n", r.HabitName, r.Count)
+		}
+		for _, note := range r.Notes {
+			// One line per note, so a multi-line note can't break the layout.
+			fmt.Fprintf(&b, "    📝 %s\n", strings.Join(strings.Fields(note), " "))
 		}
 	}
 

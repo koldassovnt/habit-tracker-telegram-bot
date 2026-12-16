@@ -10,12 +10,14 @@ const (
 	flowRenameCategory
 	flowAddHabit
 	flowRenameHabit
+	flowAddNote
 )
 
 type session struct {
 	flow       flowKind
 	categoryID int64
 	habitID    int64
+	logID      int64
 }
 
 var (

@@ -60,6 +60,15 @@ func trackHabitKeyboard(habits []db.Habit) tgbotapi.InlineKeyboardMarkup {
 	return tgbotapi.NewInlineKeyboardMarkup(rows...)
 }
 
+// addNoteKeyboard offers a "note:add:<logID>" button under a tracking reply.
+func addNoteKeyboard(logID int64) tgbotapi.InlineKeyboardMarkup {
+	return tgbotapi.NewInlineKeyboardMarkup(
+		tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData("📝 Add note", "note:add:"+strconv.FormatInt(logID, 10)),
+		),
+	)
+}
+
 // datePickKeyboard lists today and the previous 6 days as buttons whose
 // callback data is callbackPrefix + the day (e.g. "paststatus:day:2026-07-14").
 func datePickKeyboard(callbackPrefix string, now time.Time) tgbotapi.InlineKeyboardMarkup {

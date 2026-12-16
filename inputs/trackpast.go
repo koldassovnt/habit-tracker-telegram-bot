@@ -60,7 +60,7 @@ func askForDay(bot *tgbotapi.BotAPI, chatID, habitID int64, callbackPrefix, prom
 }
 
 func handleTrackPastDayPick(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, chatID, userID, habitID int64, day time.Time) {
-	habitName, count, err := store.TrackHabitOn(ctx, userID, habitID, day)
+	t, err := store.TrackHabitOn(ctx, userID, habitID, day)
 	if err != nil {
 		if errors.Is(err, db.ErrNotFound) {
 			send(bot, tgbotapi.NewMessage(chatID, "Habit not found."))
@@ -69,7 +69,9 @@ func handleTrackPastDayPick(ctx context.Context, bot *tgbotapi.BotAPI, store *db
 		sendErr(bot, chatID)
 		return
 	}
-	send(bot, tgbotapi.NewMessage(chatID, fmt.Sprintf("Tracked %q for %s! (%d that day)", habitName, dayLabel(day, time.Now()), count)))
+	msg := tgbotapi.NewMessage(chatID, fmt.Sprintf("Tracked %q for %s! (%d that day)", t.HabitName, dayLabel(day, time.Now()), t.DayCount))
+	msg.ReplyMarkup = addNoteKeyboard(t.ID)
+	send(bot, msg)
 }
 
 func handleUntrackDayPick(ctx context.Context, bot *tgbotapi.BotAPI, store *db.Store, chatID, userID, habitID int64, day time.Time) {

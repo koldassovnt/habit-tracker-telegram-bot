@@ -5,26 +5,45 @@ import (
 	"time"
 )
 
-func (s *Store) TrackHabit(ctx context.Context, userID, habitID int64) (habitName string, todayCount int, err error) {
+func (s *Store) TrackHabit(ctx context.Context, userID, habitID int64) (TrackedLog, error) {
 	return s.TrackHabitOn(ctx, userID, habitID, time.Now())
 }
 
-// TrackHabitOn adds a log for the given day and returns the habit's resulting
-// count for that day. A habit may be tracked any number of times per day.
-func (s *Store) TrackHabitOn(ctx context.Context, userID, habitID int64, day time.Time) (habitName string, dayCount int, err error) {
+// TrackHabitOn adds a log for the given day and returns it with the habit's
+// resulting count for that day. A habit may be tracked any number of times per day.
+func (s *Store) TrackHabitOn(ctx context.Context, userID, habitID int64, day time.Time) (TrackedLog, error) {
 	habit, err := s.GetHabit(ctx, userID, habitID)
 	if err != nil {
-		return "", 0, err
+		return TrackedLog{}, err
 	}
 
-	if _, err := s.pool.Exec(ctx, `
-		INSERT INTO habit_logs (habit_id, tracked_at) VALUES ($1, $2::date)
-	`, habitID, day); err != nil {
-		return "", 0, err
+	t := TrackedLog{HabitName: habit.Name}
+	if err := s.pool.QueryRow(ctx, `
+		INSERT INTO habit_logs (habit_id, tracked_at) VALUES ($1, $2::date) RETURNING id
+	`, habitID, day).Scan(&t.ID); err != nil {
+		return TrackedLog{}, err
 	}
 
-	dayCount, err = s.countLogsOn(ctx, habitID, day)
-	return habit.Name, dayCount, err
+	t.DayCount, err = s.countLogsOn(ctx, habitID, day)
+	return t, err
+}
+
+// SetLogNote sets the note on one of the user's logs, replacing any earlier
+// note, and returns the log's habit name. It reports ErrNotFound when the log
+// no longer exists (e.g. it was untracked) or belongs to someone else.
+func (s *Store) SetLogNote(ctx context.Context, userID, logID int64, note string) (habitName string, err error) {
+	err = s.pool.QueryRow(ctx, `
+		UPDATE habit_logs hl SET note = $1
+		FROM habits h
+		JOIN categories c ON c.id = h.category_id
+		WHERE hl.id = $2 AND h.id = hl.habit_id AND c.user_id = $3
+		  AND h.actual = true AND c.actual = true
+		RETURNING h.name
+	`, note, logID, userID).Scan(&habitName)
+	if isNoRows(err) {
+		return "", ErrNotFound
+	}
+	return habitName, err
 }
 
 // UntrackHabitOn removes the most recent single log for the given day and
@@ -63,16 +82,19 @@ func (s *Store) countLogsOn(ctx context.Context, habitID int64, day time.Time) (
 	return count, err
 }
 
-func (s *Store) TodayStatus(ctx context.Context, userID int64) ([]StatusRow, error) {
+// DayStatus returns every active habit of the user with its count and notes
+// for the given day.
+func (s *Store) DayStatus(ctx context.Context, userID int64, day time.Time) ([]StatusRow, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT c.name, h.name, COUNT(hl.id)
+		SELECT c.name, h.name, COUNT(hl.id),
+		       COALESCE(array_agg(hl.note ORDER BY hl.id) FILTER (WHERE hl.note IS NOT NULL), '{}')
 		FROM habits h
 		JOIN categories c ON c.id = h.category_id
-		LEFT JOIN habit_logs hl ON hl.habit_id = h.id AND hl.tracked_at = CURRENT_DATE
+		LEFT JOIN habit_logs hl ON hl.habit_id = h.id AND hl.tracked_at = $2::date
 		WHERE c.user_id = $1 AND h.actual = true AND c.actual = true
 		GROUP BY c.id, h.id, c.name, h.name
 		ORDER BY c.name, h.name
-	`, userID)
+	`, userID, day.Format(time.DateOnly))
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +103,7 @@ func (s *Store) TodayStatus(ctx context.Context, userID int64) ([]StatusRow, err
 	var statuses []StatusRow
 	for rows.Next() {
 		var r StatusRow
-		if err := rows.Scan(&r.CategoryName, &r.HabitName, &r.Count); err != nil {
+		if err := rows.Scan(&r.CategoryName, &r.HabitName, &r.Count, &r.Notes); err != nil {
 			return nil, err
 		}
 		statuses = append(statuses, r)

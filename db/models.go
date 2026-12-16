@@ -27,6 +27,14 @@ type StatusRow struct {
 	CategoryName string
 	HabitName    string
 	Count        int
+	Notes        []string // the day's notes on this habit, oldest first
+}
+
+// TrackedLog is the result of tracking a habit once.
+type TrackedLog struct {
+	ID        int64 // the new habit_logs row, which a note can be attached to
+	HabitName string
+	DayCount  int // the habit's count for that day, this log included
 }
 
 type HabitReminder struct {

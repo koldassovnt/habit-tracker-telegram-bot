@@ -10,6 +10,7 @@
 * Track a habit as many times a day as you want — each tracking is counted, not just done/not-done
 * A category for each habit
 * Automatic text report sent every Monday and on the 1st of each month, with a per-day breakdown per habit for the week/month that just ended
+* Optional note on each tracked entry, shown in the day's status
 * Tracked habits status check per day
 
 ## Bot interaction
@@ -26,6 +27,7 @@
 * Edit category/habit — pick which one from a list, then send the new name
 * Delete category/habit — pick which one from a list, deleted immediately (no confirmation step). Deleting a category also removes its habits.
 * Track habit — pick a category, then pick a habit, tracked instantly (can be tapped multiple times per day)
+* Add note — under each "Tracked" reply; tap it and send the note as your next message (up to 500 characters)
 
 ## Limitations
 - Maximum 5 categories
